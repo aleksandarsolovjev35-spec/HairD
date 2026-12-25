@@ -1,0 +1,37 @@
+import { z } from "zod";
+import { isValidDateISO } from "./schedule";
+
+export const STATUSES = ["pending", "confirmed", "completed", "cancelled", "no_show"] as const;
+export type AppointmentStatus = (typeof STATUSES)[number];
+
+export const statusSchema = z.enum(STATUSES);
+
+export const STATUS_LABELS: Record<AppointmentStatus, string> = {
+  pending: "Ждёт подтверждения",
+  confirmed: "Подтверждён",
+  completed: "Завершён",
+  cancelled: "Отменён",
+  no_show: "Не пришёл",
+};
+
+export const appointmentInputSchema = z.object({
+  serviceId: z.coerce.number().int().positive("Выберите услугу"),
+  date: z.string().refine(isValidDateISO, "Укажите корректную дату"),
+  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Укажите время в формате ЧЧ:ММ"),
+  clientName: z.string().trim().min(1, "Укажите имя клиента").max(100, "Слишком длинное имя"),
+  clientPhone: z
+    .string()
+    .trim()
+    .max(30, "Слишком длинный номер")
+    .regex(/^$|^[+\d][\d\s()\-]{4,29}$/, "Проверьте номер телефона")
+    .optional(),
+  notes: z.string().trim().max(500, "Слишком длинная заметка").optional(),
+});
+export type AppointmentInput = z.infer<typeof appointmentInputSchema>;
+
+export const serviceInputSchema = z.object({
+  name: z.string().trim().min(1, "Укажите название услуги").max(100, "Слишком длинное название"),
+  durationMin: z.coerce.number().int("Длительность — целое число минут").min(5, "Минимум 5 минут").max(600, "Максимум 600 минут"),
+  priceRub: z.coerce.number().int("Цена — целое число рублей").min(0, "Цена не может быть отрицательной").max(1_000_000, "Слишком большая цена"),
+});
+export type ServiceInput = z.infer<typeof serviceInputSchema>;
