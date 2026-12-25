@@ -1,13 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: "Журнал мастера",
-  description: "Записи клиентов для мастера-парикмахера",
-};
+export const metadata: Metadata = { title: "Журнал мастера" };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="ru">
       <body>
@@ -20,13 +18,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </nav>
         </header>
         <main className="main">{children}</main>
-        {process.env.NODE_ENV === "production" && (
-          <script
-            dangerouslySetInnerHTML={{
-              __html: "if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js')",
-            }}
-          />
-        )}
       </body>
     </html>
   );
