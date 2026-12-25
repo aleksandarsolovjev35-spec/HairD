@@ -6,9 +6,6 @@ export const STATUSES = ["pending", "confirmed", "completed", "cancelled", "no_s
 export type AppointmentStatus = (typeof STATUSES)[number];
 export const statusSchema = z.enum(STATUSES);
 
-/** Активные приёмы — занимают время. Остальные время не занимают. */
-export const ACTIVE_STATUSES: readonly AppointmentStatus[] = ["pending", "confirmed"];
-
 export const STATUS_LABELS: Record<AppointmentStatus, string> = {
   pending: "Ждёт подтверждения",
   confirmed: "Подтверждён",
@@ -48,15 +45,3 @@ export const serviceInputSchema = z.object({
     .max(1_000_000, "Слишком большая цена"),
 });
 export type ServiceInput = z.infer<typeof serviceInputSchema>;
-
-/** Ошибки полей формы в удобном виде: { поле: первое сообщение }. */
-export function fieldErrorsFrom(error: z.ZodError): Record<string, string> {
-  const result: Record<string, string> = {};
-  for (const issue of error.issues) {
-    const field = issue.path[0];
-    if (typeof field === "string" && !(field in result)) {
-      result[field] = issue.message;
-    }
-  }
-  return result;
-}

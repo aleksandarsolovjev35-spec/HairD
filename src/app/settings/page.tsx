@@ -1,32 +1,27 @@
-import { Suspense } from "react";
-import { TimezoneForm } from "@/components/timezone-form";
+import { connection } from "next/server";
+import { updateTimezoneAction } from "@/app/actions";
 import { getSettings } from "@/lib/appointments";
 
 export const metadata = { title: "Настройки" };
 
-async function SettingsContent() {
+export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
+  await connection();
+  const params = await searchParams;
   const { timezone } = await getSettings();
+  const error = typeof params.error === "string" ? params.error : "";
+
   return (
     <div className="space-y-5">
-      <h1 className="text-xl font-semibold text-stone-900">Настройки</h1>
-      <section className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm">
-        <TimezoneForm current={timezone} />
-      </section>
+      <h1 className="text-xl font-semibold">Настройки</h1>
+      {error && <p className="error" role="alert">{error}</p>}
+      <form action={updateTimezoneAction} className="card space-y-3">
+        <label className="block">
+          <span className="label">Часовой пояс</span>
+          <input name="timezone" className="field" defaultValue={timezone} required />
+        </label>
+        <p className="muted">Например: Europe/Moscow, Asia/Yekaterinburg.</p>
+        <button className="btn primary">Сохранить</button>
+      </form>
     </div>
-  );
-}
-
-export default function SettingsPage() {
-  return (
-    <Suspense
-      fallback={
-        <div className="animate-pulse space-y-4" aria-label="Загрузка настроек">
-          <div className="h-8 w-40 rounded bg-stone-200" />
-          <div className="h-24 rounded-xl bg-stone-200" />
-        </div>
-      }
-    >
-      <SettingsContent />
-    </Suspense>
   );
 }

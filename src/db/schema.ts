@@ -8,7 +8,6 @@ import {
   serial,
   text,
   timestamp,
-  uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 /**
@@ -71,9 +70,6 @@ export const appointments = pgTable(
     startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
     endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
     status: text("status").notNull().default("confirmed"),
-    source: text("source").notNull().default("master"),
-    // Токен для управления записью клиентом (ссылка из письма, онлайн-запись).
-    manageToken: text("manage_token"),
     serviceNameSnapshot: text("service_name_snapshot").notNull(),
     priceRubSnapshot: integer("price_rub_snapshot").notNull(),
     durationMinSnapshot: integer("duration_min_snapshot").notNull(),
@@ -87,12 +83,10 @@ export const appointments = pgTable(
   (t) => [
     index("appointments_starts_at_idx").on(t.startsAt),
     index("appointments_service_id_idx").on(t.serviceId),
-    uniqueIndex("appointments_manage_token_idx").on(t.manageToken),
     check(
       "appointments_status_valid",
       sql`${t.status} in ('pending', 'confirmed', 'completed', 'cancelled', 'no_show')`,
     ),
-    check("appointments_source_valid", sql`${t.source} in ('master', 'online')`),
     check("appointments_time_valid", sql`${t.startsAt} < ${t.endsAt}`),
     check(
       "appointments_client_name_not_blank",

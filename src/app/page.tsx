@@ -1,10 +1,9 @@
-import { Suspense } from "react";
-import { AppointmentActions } from "@/components/appointment-actions";
-import { AppointmentForm } from "@/components/appointment-form";
-import { DateNav } from "@/components/date-nav";
-import { StatusBadge } from "@/components/status-badge";
+import Link from "next/link";
+import { connection } from "next/server";
+import { createAppointmentAction, setStatusAction } from "@/app/actions";
 import { getSettings, listAppointmentsForDay, listServices } from "@/lib/appointments";
 import {
+  addDaysISO,
   formatDayLong,
   formatDuration,
   formatPrice,
@@ -12,104 +11,133 @@ import {
   isValidDateISO,
   todayISO,
 } from "@/lib/schedule";
-import type { AppointmentStatus } from "@/lib/validation";
+import { STATUS_LABELS, type AppointmentStatus } from "@/lib/validation";
 
-export const metadata = { title: "Журнал" };
-
-async function Journal({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
-  const params = await searchParams;
-  const rawDate = params.date;
-  const date = typeof rawDate === "string" ? rawDate : "";
-  const { timezone } = await getSettings();
-  const today = todayISO(timezone);
-  const dateISO = isValidDateISO(date) ? date : today;
-
-  const [services, appointments] = await Promise.all([
-    listServices({ onlyActive: true }),
-    listAppointmentsForDay(dateISO, timezone),
-  ]);
-
-  const activeCount = appointments.filter(
-    (a) => a.status === "pending" || a.status === "confirmed",
-  ).length;
-
+function StatusForm({
+  id,
+  date,
+  status,
+  label,
+  className,
+}: {
+  id: number;
+  date: string;
+  status: AppointmentStatus;
+  label: string;
+  className: string;
+}) {
   return (
-    <div className="space-y-5">
-      <DateNav dateISO={dateISO} timeZone={timezone} />
-
-      {appointments.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-stone-300 bg-white p-6 text-center text-stone-600">
-          На {formatDayLong(dateISO)} записей пока нет. Добавьте первую запись в форме ниже.
-        </div>
-      ) : (
-        <section aria-label="Записи на день" className="space-y-3">
-          <p className="text-sm text-stone-600">
-            Всего записей: {appointments.length}, из них активных: {activeCount}
-          </p>
-          <ul className="space-y-3">
-            {appointments.map((appointment) => {
-              const status = appointment.status as AppointmentStatus;
-              const isActive = status === "pending" || status === "confirmed";
-              return (
-                <li
-                  key={appointment.id}
-                  className={`rounded-xl border bg-white p-4 shadow-sm ${
-                    isActive ? "border-stone-200" : "border-stone-100 opacity-75"
-                  }`}
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <p className="text-lg font-semibold text-stone-900">
-                        {formatTime(appointment.startsAt, timezone)}–
-                        {formatTime(appointment.endsAt, timezone)}
-                        <span className="ml-2 font-normal text-stone-600">
-                          {appointment.clientName}
-                        </span>
-                      </p>
-                      <p className="mt-0.5 text-sm text-stone-600">
-                        {appointment.serviceNameSnapshot} · {formatDuration(appointment.durationMinSnapshot)} ·{" "}
-                        {formatPrice(appointment.priceRubSnapshot)}
-                      </p>
-                      {appointment.clientPhone && (
-                        <p className="mt-0.5 text-sm text-stone-600">
-                          Телефон:{" "}
-                          <a href={`tel:${appointment.clientPhone.replace(/[^\d+]/g, "")}`} className="text-teal-700 underline">
-                            {appointment.clientPhone}
-                          </a>
-                        </p>
-                      )}
-                      {appointment.notes && (
-                        <p className="mt-0.5 text-sm text-stone-500">Заметка: {appointment.notes}</p>
-                      )}
-                    </div>
-                    <StatusBadge status={status} />
-                  </div>
-                  <div className="mt-3">
-                    <AppointmentActions appointmentId={appointment.id} status={status} />
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
-
-      <AppointmentForm services={services} defaultDate={dateISO} defaultTime="10:00" />
-    </div>
+    <form action={setStatusAction}>
+      <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="date" value={date} />
+      <input type="hidden" name="status" value={status} />
+      <button className={`btn ${className}`}>{label}</button>
+    </form>
   );
 }
 
-export default function JournalPage(props: PageProps<"/">) {
+export default async function JournalPage({ searchParams }: PageProps<"/">) {
+  await connection();
+  const params = await searchParams;
+  const { timezone } = await getSettings();
+  const requestedDate = typeof params.date === "string" ? params.date : "";
+  const date = isValidDateISO(requestedDate) ? requestedDate : todayISO(timezone);
+  const error = typeof params.error === "string" ? params.error : "";
+  const [services, appointments] = await Promise.all([
+    listServices({ onlyActive: true }),
+    listAppointmentsForDay(date, timezone),
+  ]);
+  const today = todayISO(timezone);
+
   return (
-    <Suspense
-      fallback={
-        <div className="animate-pulse space-y-4" aria-label="Загрузка журнала">
-          <div className="h-10 rounded-lg bg-stone-200" />
-          <div className="h-32 rounded-xl bg-stone-200" />
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link className="btn secondary" href={`/?date=${addDaysISO(date, -1)}`} aria-label="Предыдущий день">←</Link>
+        <div className="text-center">
+          <h1 className="text-xl font-semibold">{formatDayLong(date)}</h1>
+          {date === today && <p className="muted">Сегодня</p>}
         </div>
-      }
-    >
-      <Journal searchParams={props.searchParams} />
-    </Suspense>
+        <div className="flex gap-2">
+          {date !== today && <Link className="btn secondary" href="/">Сегодня</Link>}
+          <Link className="btn secondary" href={`/?date=${addDaysISO(date, 1)}`} aria-label="Следующий день">→</Link>
+        </div>
+      </div>
+
+      {error && <p className="error" role="alert">{error}</p>}
+
+      {appointments.length === 0 ? (
+        <p className="card">На этот день записей пока нет.</p>
+      ) : (
+        <ul className="space-y-3">
+          {appointments.map((appointment) => {
+            const status = appointment.status as AppointmentStatus;
+            const active = status === "pending" || status === "confirmed";
+            return (
+              <li className="card" key={appointment.id}>
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <p className="text-lg font-semibold">
+                      {formatTime(appointment.startsAt, timezone)}–{formatTime(appointment.endsAt, timezone)} · {appointment.clientName}
+                    </p>
+                    <p className="muted">
+                      {appointment.serviceNameSnapshot} · {formatDuration(appointment.durationMinSnapshot)} · {formatPrice(appointment.priceRubSnapshot)}
+                    </p>
+                    {appointment.clientPhone && <p className="muted">Телефон: {appointment.clientPhone}</p>}
+                    {appointment.notes && <p className="muted">Заметка: {appointment.notes}</p>}
+                  </div>
+                  <span className="badge">{STATUS_LABELS[status]}</span>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {active && status === "pending" && <StatusForm id={appointment.id} date={date} status="confirmed" label="Подтвердить" className="primary" />}
+                  {active && <StatusForm id={appointment.id} date={date} status="completed" label="Завершить" className="secondary" />}
+                  {active && <StatusForm id={appointment.id} date={date} status="no_show" label="Не пришёл" className="secondary" />}
+                  {active && <StatusForm id={appointment.id} date={date} status="cancelled" label="Отменить" className="danger" />}
+                  {(status === "cancelled" || status === "no_show") && <StatusForm id={appointment.id} date={date} status="confirmed" label="Вернуть запись" className="primary" />}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <form action={createAppointmentAction} className="card space-y-3">
+        <h2 className="text-lg font-semibold">Записать клиента</h2>
+        {services.length === 0 ? (
+          <p className="muted">Сначала добавьте услугу в разделе «Услуги».</p>
+        ) : (
+          <>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="sm:col-span-2">
+                <span className="label">Услуга</span>
+                <select name="serviceId" className="field" required>
+                  {services.map((service) => <option key={service.id} value={service.id}>{service.name} — {service.durationMin} мин</option>)}
+                </select>
+              </label>
+              <label>
+                <span className="label">Дата</span>
+                <input name="date" type="date" className="field" defaultValue={date} required />
+              </label>
+              <label>
+                <span className="label">Время</span>
+                <input name="time" type="time" className="field" defaultValue="10:00" required />
+              </label>
+              <label>
+                <span className="label">Имя клиента</span>
+                <input name="clientName" className="field" required />
+              </label>
+              <label>
+                <span className="label">Телефон (необязательно)</span>
+                <input name="clientPhone" type="tel" className="field" />
+              </label>
+              <label className="sm:col-span-2">
+                <span className="label">Заметка (необязательно)</span>
+                <input name="notes" className="field" />
+              </label>
+            </div>
+            <button className="btn primary">Записать</button>
+          </>
+        )}
+      </form>
+    </div>
   );
 }

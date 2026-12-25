@@ -1,8 +1,7 @@
-import { and, asc, eq, gte, inArray, lt } from "drizzle-orm";
-import { closeDb, getDb } from "@/db";
+import { and, asc, eq, gte, lt } from "drizzle-orm";
+import { getDb } from "@/db";
 import { appointments, services, settings } from "@/db/schema";
 import {
-  ACTIVE_STATUSES,
   type AppointmentInput,
   type AppointmentStatus,
   type ServiceInput,
@@ -120,7 +119,6 @@ export async function createAppointment(
         startsAt,
         endsAt,
         status: "confirmed",
-        source: "master",
         serviceNameSnapshot: service.name,
         priceRubSnapshot: service.priceRub,
         durationMinSnapshot: service.durationMin,
@@ -147,21 +145,6 @@ export async function listAppointmentsForDay(
     .orderBy(asc(appointments.startsAt));
 }
 
-/** Активные приёмы, пересекающиеся с интервалом [start, end) — для проверки занятости. */
-export async function listActiveOverlaps(start: Date, end: Date): Promise<AppointmentRow[]> {
-  const db = getDb();
-  return db
-    .select()
-    .from(appointments)
-    .where(
-      and(
-        inArray(appointments.status, [...ACTIVE_STATUSES]),
-        lt(appointments.startsAt, end),
-        gte(appointments.endsAt, start),
-      ),
-    );
-}
-
 export async function getAppointment(id: number): Promise<AppointmentRow | null> {
   const db = getDb();
   const rows = await db.select().from(appointments).where(eq(appointments.id, id)).limit(1);
@@ -174,13 +157,16 @@ export async function setAppointmentStatus(
   status: AppointmentStatus,
 ): Promise<AppointmentRow> {
   const db = getDb();
-  const [row] = await db
-    .update(appointments)
-    .set({ status, updatedAt: new Date() })
-    .where(eq(appointments.id, id))
-    .returning();
-  if (!row) throw new NotFoundError("Запись не найдена");
-  return row;
+  try {
+    const [row] = await db
+      .update(appointments)
+      .set({ status, updatedAt: new Date() })
+      .where(eq(appointments.id, id))
+      .returning();
+    if (!row) throw new NotFoundError("Запись не найдена");
+    return row;
+  } catch (error) {
+    if (isExclusionViolation(error)) throw new SlotTakenError();
+    throw error;
+  }
 }
-
-export { closeDb };

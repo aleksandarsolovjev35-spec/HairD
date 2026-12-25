@@ -4,7 +4,6 @@ import {
   createAppointment,
   createService,
   getAppointment,
-  listActiveOverlaps,
   listAppointmentsForDay,
   listServices,
   setAppointmentStatus,
@@ -44,7 +43,6 @@ describe("приёмы в настоящей базе данных", () => {
     expect(appt.serviceNameSnapshot).toBe("Стрижка");
     expect(appt.priceRubSnapshot).toBe(1500);
     expect(appt.status).toBe("confirmed");
-    expect(appt.source).toBe("master");
     expect(appt.clientPhone).toBeNull();
 
     // Меняем цену услуги — старые записи сохраняют прежнюю цену.
@@ -153,18 +151,18 @@ describe("приёмы в настоящей базе данных", () => {
     ).rejects.toBeInstanceOf(NotFoundError);
   });
 
-  it("ищет активные пересечения и не учитывает отменённые", async () => {
+  it("не позволяет вернуть отменённую запись на занятое время", async () => {
     const service = await makeService();
     const first = await createAppointment(
       { serviceId: service.id, date: "2026-12-17", time: "10:00", clientName: "Анна" },
       TZ,
     );
     await setAppointmentStatus(first.id, "cancelled");
-    const active = await listActiveOverlaps(
-      new Date("2026-12-17T07:00:00.000Z"),
-      new Date("2026-12-17T08:00:00.000Z"),
+    await createAppointment(
+      { serviceId: service.id, date: "2026-12-17", time: "10:30", clientName: "Иван" },
+      TZ,
     );
-    expect(active).toHaveLength(0);
+    await expect(setAppointmentStatus(first.id, "confirmed")).rejects.toBeInstanceOf(SlotTakenError);
   });
 
   it("список услуг: все или только активные", async () => {

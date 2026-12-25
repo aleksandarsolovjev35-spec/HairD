@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appointmentInputSchema, fieldErrorsFrom, serviceInputSchema } from "@/lib/validation";
+import { appointmentInputSchema, serviceInputSchema } from "@/lib/validation";
 
 describe("валидация записи клиента", () => {
   const valid = {
@@ -33,7 +33,7 @@ describe("валидация записи клиента", () => {
     const parsed = appointmentInputSchema.safeParse({ ...valid, clientName: "   " });
     expect(parsed.success).toBe(false);
     if (!parsed.success) {
-      expect(fieldErrorsFrom(parsed.error).clientName).toBe("Укажите имя клиента");
+      expect(parsed.error.issues[0]?.message).toBe("Укажите имя клиента");
     }
   });
 
@@ -46,10 +46,10 @@ describe("валидация записи клиента", () => {
     });
     expect(parsed.success).toBe(false);
     if (!parsed.success) {
-      const errors = fieldErrorsFrom(parsed.error);
-      expect(errors.time).toContain("ЧЧ:ММ");
-      expect(errors.date).toBeTruthy();
-      expect(errors.clientPhone).toContain("телефон");
+      const messages = parsed.error.issues.map((issue) => issue.message).join(" ");
+      expect(messages).toContain("ЧЧ:ММ");
+      expect(messages).toContain("дату");
+      expect(messages).toContain("телефон");
     }
   });
 
@@ -70,10 +70,7 @@ describe("валидация услуги", () => {
     const parsed = serviceInputSchema.safeParse({ name: " ", durationMin: "0", priceRub: "-1" });
     expect(parsed.success).toBe(false);
     if (!parsed.success) {
-      const errors = fieldErrorsFrom(parsed.error);
-      expect(errors.name).toBeTruthy();
-      expect(errors.durationMin).toBeTruthy();
-      expect(errors.priceRub).toBeTruthy();
+      expect(parsed.error.issues).toHaveLength(3);
     }
   });
 });

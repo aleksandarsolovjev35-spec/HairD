@@ -3,12 +3,10 @@ import {
   addDaysISO,
   addMinutes,
   dayRangeUtc,
-  formatDateISO,
   formatDuration,
   formatPrice,
   formatTime,
   isValidDateISO,
-  overlaps,
   zonedToUtc,
 } from "@/lib/schedule";
 
@@ -49,33 +47,15 @@ describe("даты и время", () => {
     expect(end.toISOString()).toBe("2026-12-17T21:00:00.000Z");
   });
 
-  it("форматирует время и дату в часовом поясе мастера", () => {
+  it("форматирует время в часовом поясе мастера", () => {
     const moment = new Date("2026-12-17T07:30:00.000Z");
     expect(formatTime(moment, "Europe/Moscow")).toBe("10:30");
-    expect(formatDateISO(moment, "Europe/Moscow")).toBe("2026-12-17");
-    // В Нью-Йорке это ещё предыдущий день.
-    expect(formatDateISO(moment, "America/New_York")).toBe("2026-12-17");
     expect(formatTime(new Date("2026-12-17T03:30:00.000Z"), "America/New_York")).toBe("22:30");
   });
 
   it("прибавляет минуты к моменту времени", () => {
     const start = new Date("2026-12-17T07:00:00.000Z");
     expect(addMinutes(start, 45).toISOString()).toBe("2026-12-17T07:45:00.000Z");
-  });
-});
-
-describe("пересечение интервалов [начало, конец)", () => {
-  const t = (time: string) => new Date(`2026-12-17T${time}:00.000Z`);
-
-  it("вплотную идущие записи не пересекаются", () => {
-    expect(overlaps(t("10:00"), t("11:00"), t("11:00"), t("12:00"))).toBe(false);
-  });
-
-  it("пересекающиеся записи обнаруживаются", () => {
-    expect(overlaps(t("10:00"), t("11:00"), t("10:30"), t("11:30"))).toBe(true);
-    expect(overlaps(t("10:00"), t("11:00"), t("09:00"), t("10:01"))).toBe(true);
-    // Одна запись целиком внутри другой.
-    expect(overlaps(t("10:00"), t("12:00"), t("10:30"), t("11:00"))).toBe(true);
   });
 });
 

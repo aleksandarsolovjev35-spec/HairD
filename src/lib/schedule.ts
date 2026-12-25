@@ -44,22 +44,9 @@ export function addMinutes(date: Date, minutes: number): Date {
   return dfAddMinutes(date, minutes);
 }
 
-/**
- * Пересекаются ли два интервала [начало, конец).
- * Записи 10:00–11:00 и 11:00–12:00 НЕ пересекаются — это нормально.
- */
-export function overlaps(aStart: Date, aEnd: Date, bStart: Date, bEnd: Date): boolean {
-  return aStart < bEnd && bStart < aEnd;
-}
-
 /** Время в часовом поясе мастера: ЧЧ:ММ. */
 export function formatTime(date: Date, timeZone: string): string {
   return formatInTimeZone(date, timeZone, "HH:mm");
-}
-
-/** Дата в часовом поясе мастера: ГГГГ-ММ-ДД. */
-export function formatDateISO(date: Date, timeZone: string): string {
-  return formatInTimeZone(date, timeZone, "yyyy-MM-dd");
 }
 
 /** Заголовок дня для человека: «17 декабря, вторник». */

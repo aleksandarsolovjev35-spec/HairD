@@ -1,5 +1,6 @@
 import "dotenv/config";
-import { closeDb, createAppointment, createService, getSettings, listServices } from "@/lib/appointments";
+import { closeDb } from "@/db";
+import { createAppointment, createService, getSettings, listServices } from "@/lib/appointments";
 
 /**
  * Наполняет пустую базу примерами: несколько услуг и пара записей на сегодня.

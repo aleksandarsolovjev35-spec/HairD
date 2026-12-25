@@ -1,89 +1,70 @@
-import { Suspense } from "react";
-import { ServiceForm } from "@/components/service-form";
-import { ServiceToggle } from "@/components/service-toggle";
-import { listServices } from "@/lib/appointments";
+import { connection } from "next/server";
+import { createServiceAction, toggleServiceAction, updateServiceAction } from "@/app/actions";
+import { listServices, type ServiceRow } from "@/lib/appointments";
 import { formatDuration, formatPrice } from "@/lib/schedule";
 
 export const metadata = { title: "Услуги" };
 
-async function ServicesList() {
+function ServiceForm({ service }: { service?: ServiceRow }) {
+  return (
+    <form action={service ? updateServiceAction : createServiceAction} className="space-y-3">
+      {service && <input type="hidden" name="id" value={service.id} />}
+      <label className="block">
+        <span className="label">Название</span>
+        <input name="name" className="field" defaultValue={service?.name} required />
+      </label>
+      <div className="grid grid-cols-2 gap-3">
+        <label>
+          <span className="label">Длительность, мин</span>
+          <input name="durationMin" type="number" min={5} max={600} step={5} className="field" defaultValue={service?.durationMin} required />
+        </label>
+        <label>
+          <span className="label">Цена, ₽</span>
+          <input name="priceRub" type="number" min={0} step={50} className="field" defaultValue={service?.priceRub} required />
+        </label>
+      </div>
+      <button className="btn primary">{service ? "Сохранить" : "Добавить услугу"}</button>
+    </form>
+  );
+}
+
+export default async function ServicesPage({ searchParams }: PageProps<"/services">) {
+  await connection();
+  const params = await searchParams;
   const services = await listServices();
+  const error = typeof params.error === "string" ? params.error : "";
 
   return (
     <div className="space-y-5">
-      <h1 className="text-xl font-semibold text-stone-900">Услуги</h1>
-
-      {services.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-stone-300 bg-white p-6 text-center text-stone-600">
-          Услуг пока нет. Добавьте первую — например, «Стрижка, 45 минут, 1500 ₽».
-        </p>
-      ) : (
+      <h1 className="text-xl font-semibold">Услуги</h1>
+      {error && <p className="error" role="alert">{error}</p>}
+      {services.length === 0 ? <p className="card">Услуг пока нет.</p> : (
         <ul className="space-y-3">
           {services.map((service) => (
-            <li
-              key={service.id}
-              className={`rounded-xl border bg-white p-4 shadow-sm ${
-                service.isActive ? "border-stone-200" : "border-stone-100 opacity-75"
-              }`}
-            >
+            <li className="card" key={service.id}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <p className="text-base font-semibold text-stone-900">
-                    {service.name}
-                    {!service.isActive && (
-                      <span className="ml-2 rounded-full bg-stone-200 px-2 py-0.5 text-xs font-medium text-stone-600">
-                        скрыта из записи
-                      </span>
-                    )}
-                  </p>
-                  <p className="mt-0.5 text-sm text-stone-600">
-                    {formatDuration(service.durationMin)} · {formatPrice(service.priceRub)}
-                  </p>
+                  <p className="font-semibold">{service.name} {!service.isActive && <span className="badge">скрыта</span>}</p>
+                  <p className="muted">{formatDuration(service.durationMin)} · {formatPrice(service.priceRub)}</p>
                 </div>
-                <ServiceToggle serviceId={service.id} isActive={service.isActive} />
+                <form action={toggleServiceAction}>
+                  <input type="hidden" name="id" value={service.id} />
+                  <input type="hidden" name="active" value={String(!service.isActive)} />
+                  <button className="btn secondary">{service.isActive ? "Скрыть из записи" : "Вернуть в запись"}</button>
+                </form>
               </div>
               <details className="mt-3">
-                <summary className="cursor-pointer text-sm font-medium text-teal-700">
-                  Изменить
-                </summary>
-                <div className="mt-3 border-t border-stone-100 pt-3">
-                  <ServiceForm
-                    mode="edit"
-                    serviceId={service.id}
-                    defaults={{
-                      name: service.name,
-                      durationMin: service.durationMin,
-                      priceRub: service.priceRub,
-                    }}
-                  />
-                </div>
+                <summary className="cursor-pointer text-teal-700">Изменить</summary>
+                <div className="mt-3 border-t border-stone-200 pt-3"><ServiceForm service={service} /></div>
               </details>
             </li>
           ))}
         </ul>
       )}
-
-      <section className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm">
-        <h2 className="text-lg font-semibold text-stone-900">Добавить услугу</h2>
-        <div className="mt-3">
-          <ServiceForm mode="create" />
-        </div>
+      <section className="card">
+        <h2 className="mb-3 text-lg font-semibold">Добавить услугу</h2>
+        <ServiceForm />
       </section>
     </div>
-  );
-}
-
-export default function ServicesPage() {
-  return (
-    <Suspense
-      fallback={
-        <div className="animate-pulse space-y-4" aria-label="Загрузка услуг">
-          <div className="h-8 w-40 rounded bg-stone-200" />
-          <div className="h-24 rounded-xl bg-stone-200" />
-        </div>
-      }
-    >
-      <ServicesList />
-    </Suspense>
   );
 }
